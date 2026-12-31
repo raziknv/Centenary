@@ -56,7 +56,7 @@ form.addEventListener("submit", async e => {
   if (!row.membership_no || !row.name) { $("msg").textContent = "Please fill Membership No. and Name."; return; }
   $("btn").disabled = true;
   $("msg").textContent = "Saving...";
-  const { error } = await db.from("registrations").insert(row);
+  const { error } = await db.from("cent_registrations").insert(row);
   $("btn").disabled = false;
   if (!error) {
     form.reset(); sync();
