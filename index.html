@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ml">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>സമ്മേളന രജിസ്ട്രേഷൻ</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<h1>സമ്മേളന രജിസ്ട്രേഷൻ<br>Conference Registration</h1>
+<form id="form">
+  <label for="mno">Membership No. / അംഗത്വ നമ്പർ</label>
+  <input id="mno" required maxlength="30">
+  <label for="name">Name / പേര്</label>
+  <input id="name" required maxlength="100">
+  <label for="arrival">Date of Arrival / എത്തുന്ന തീയതി</label>
+  <input id="arrival" type="date" required>
+  <fieldset>
+    <legend>Accommodation Required? / താമസ സൗകര്യം വേണോ?</legend>
+    <label><input type="radio" name="acc" value="yes" required> Yes / വേണം</label>
+    <label><input type="radio" name="acc" value="no"> No / വേണ്ട</label>
+  </fieldset>
+  <div id="fromBox" hidden>
+    <label for="from">Accommodation Effective From / താമസം ആവശ്യമുള്ള തീയതി മുതൽ</label>
+    <input id="from" type="date">
+  </div>
+  <button id="btn">Submit / സമർപ്പിക്കുക</button>
+</form>
+<p id="msg" role="status"></p>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script>
+const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const $ = id => document.getElementById(id);
+const form = $("form");
+
+function sync() {
+  const yes = form.elements.acc.value === "yes";
+  $("fromBox").hidden = !yes;
+  $("from").required = yes;
+  $("from").min = $("arrival").value;
+}
+form.addEventListener("change", sync);
+
+form.addEventListener("submit", async e => {
+  e.preventDefault();
+  const yes = form.elements.acc.value === "yes";
+  const row = {
+    membership_no: $("mno").value.trim().toUpperCase(),
+    name: $("name").value.trim(),
+    arrival_date: $("arrival").value,
+    accommodation_required: yes,
+    accommodation_from: yes ? $("from").value : null
+  };
+  if (!row.membership_no || !row.name) { $("msg").textContent = "Please fill Membership No. and Name."; return; }
+  $("btn").disabled = true;
+  $("msg").textContent = "Saving...";
+  const { error } = await db.from("registrations").insert(row);
+  $("btn").disabled = false;
+  if (!error) {
+    form.reset(); sync();
+    $("msg").textContent = "✅ രജിസ്ട്രേഷൻ പൂർത്തിയായി. Registered successfully.";
+  } else if (error.code === "23505") {
+    $("msg").textContent = "This Membership No. is already registered. Contact the in-charge for changes. / ഈ നമ്പർ ഇതിനകം രജിസ്റ്റർ ചെയ്തിട്ടുണ്ട്.";
+  } else {
+    $("msg").textContent = "Could not save. Please try again. (" + error.message + ")";
+  }
+});
+</script>
+</body>
+</html>

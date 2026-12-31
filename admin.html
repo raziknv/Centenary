@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>In-charge: Registrations</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="wide">
+<h1>In-charge: Registrations</h1>
+<form id="login">
+  <label for="email">Email</label><input id="email" type="email" required>
+  <label for="pw">Password</label><input id="pw" type="password" required>
+  <button>Log in</button>
+</form>
+<div id="panel" hidden>
+  <p id="count"></p>
+  <button id="excel">Download Excel</button>
+  <button id="refresh">Refresh</button>
+  <button id="logout">Log out</button>
+  <div class="scroll"><table><thead id="head"></thead><tbody id="body"></tbody></table></div>
+</div>
+<p id="msg" role="status"></p>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<script src="config.js"></script>
+<script>
+const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const $ = id => document.getElementById(id);
+const COLS = ["Membership No.", "Name", "Date of Arrival", "Accommodation Required", "Accommodation From", "Submitted At"];
+let rows = [];
+
+const dmy = d => d ? d.split("-").reverse().join("-") : "";
+const view = r => [r.membership_no, r.name, dmy(r.arrival_date), r.accommodation_required ? "Yes" : "No",
+  dmy(r.accommodation_from), new Date(r.created_at).toLocaleString("en-GB")];
+
+function addRow(parent, values, tag) {
+  const tr = parent.insertRow();
+  for (const v of values) {
+    const c = document.createElement(tag); c.textContent = v; tr.appendChild(c);
+  }
+}
+
+async function load() {
+  $("msg").textContent = "Loading...";
+  $("excel").disabled = true;
+  const all = [];
+  for (let start = 0; ; ) {   // fetch in batches so no row is left out
+    const { data, error } = await db.from("registrations").select("*").order("id").range(start, start + 999);
+    if (error) { $("msg").textContent = error.message; return; }
+    if (!data.length) break;
+    all.push(...data); start += data.length;
+  }
+  rows = all;
+  $("head").textContent = ""; $("body").textContent = "";
+  addRow($("head"), COLS, "th");
+  rows.forEach(r => addRow($("body"), view(r), "td"));
+  const acc = rows.filter(r => r.accommodation_required).length;
+  $("count").textContent = `Total: ${rows.length} | Accommodation required: ${acc}`;
+  $("excel").disabled = !rows.length;
+  $("msg").textContent = rows.length ? "" : "No records visible. If people have registered, check the in-charge email in setup.sql.";
+}
+
+// real Excel date cells, so the in-charge can sort and filter by date
+const xdate = d => d ? { t: "n", v: Date.parse(d) / 86400000 + 25569, z: "dd-mm-yyyy" } : "";
+
+$("excel").onclick = () => {
+  const data = rows.map(r => {
+    const v = view(r);
+    v[2] = xdate(r.arrival_date); v[4] = xdate(r.accommodation_from);
+    return v;
+  });
+  const ws = XLSX.utils.aoa_to_sheet([COLS, ...data]);
+  ws["!cols"] = [16, 30, 16, 24, 20, 22].map(wch => ({ wch }));
+  ws["!autofilter"] = { ref: ws["!ref"] };
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "Registrations");
+  XLSX.writeFile(wb, "registrations.xlsx");
+};
+
+function show(loggedIn) {
+  $("login").hidden = loggedIn; $("panel").hidden = !loggedIn;
+  if (loggedIn) load(); else { rows = []; $("body").textContent = ""; $("msg").textContent = ""; }
+}
+
+$("login").onsubmit = async e => {
+  e.preventDefault();
+  const { error } = await db.auth.signInWithPassword({ email: $("email").value, password: $("pw").value });
+  if (error) $("msg").textContent = error.message; else { $("pw").value = ""; show(true); }
+};
+$("refresh").onclick = load;
+$("logout").onclick = async () => { await db.auth.signOut(); show(false); };
+db.auth.getSession().then(({ data }) => { if (data.session) show(true); });
+</script>
+</body>
+</html>
