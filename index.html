@@ -13,8 +13,8 @@
   <input id="mno" required maxlength="30">
   <label for="name">Name / പേര്</label>
   <input id="name" required maxlength="100">
-  <label for="arrival">Date of Arrival / എത്തുന്ന തീയതി</label>
-  <input id="arrival" type="date" required>
+  <label for="arrival">Date of Arrival / എത്തുന്ന തീയതി (20–31 Jan 2027)</label>
+  <input id="arrival" type="date" min="2027-01-20" max="2027-01-31" required>
   <fieldset>
     <legend>Accommodation Required? / താമസ സൗകര്യം വേണോ?</legend>
     <label><input type="radio" name="acc" value="yes" required> Yes / വേണം</label>
@@ -22,7 +22,7 @@
   </fieldset>
   <div id="fromBox" hidden>
     <label for="from">Accommodation Effective From / താമസം ആവശ്യമുള്ള തീയതി മുതൽ</label>
-    <input id="from" type="date">
+    <input id="from" type="date" min="2027-01-20" max="2027-01-31">
   </div>
   <button id="btn">Submit / സമർപ്പിക്കുക</button>
 </form>
@@ -39,7 +39,7 @@ function sync() {
   const yes = form.elements.acc.value === "yes";
   $("fromBox").hidden = !yes;
   $("from").required = yes;
-  $("from").min = $("arrival").value;
+  $("from").min = $("arrival").value || "2027-01-20";
 }
 form.addEventListener("change", sync);
 
