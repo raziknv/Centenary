@@ -48,7 +48,7 @@ async function load() {
   $("excel").disabled = true;
   const all = [];
   for (let start = 0; ; ) {   // fetch in batches so no row is left out
-    const { data, error } = await db.from("registrations").select("*").order("id").range(start, start + 999);
+    const { data, error } = await db.from("cent_registrations").select("*").order("id").range(start, start + 999);
     if (error) { $("msg").textContent = error.message; return; }
     if (!data.length) break;
     all.push(...data); start += data.length;
